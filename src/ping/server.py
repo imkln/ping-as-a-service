@@ -1,0 +1,156 @@
+from __future__ import annotations
+
+import asyncio
+import logging
+import math
+import os
+import random
+import re
+import signal
+import socket
+from dataclasses import dataclass
+from uuid import uuid4
+
+import grpc
+from grpc_health.v1 import health, health_pb2, health_pb2_grpc
+
+from . import ping_pb2, ping_pb2_grpc
+
+MAX_HOPS = 16
+SERVICE_NAME = "kubeseetl.ping.v1.PingService"
+REQUEST_ID = re.compile(r"[A-Za-z0-9_.-]{1,64}")
+LOG = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class Settings:
+    listen: str
+    name: str
+    version: str
+    peers: tuple[str, ...]
+    min_hops: int
+    max_hops: int
+    hop_chance: float
+    timeout: float
+
+    @classmethod
+    def from_env(cls) -> Settings:
+        peers = tuple(dict.fromkeys(
+            peer.strip() for peer in os.getenv("PING_PEERS", "").split(",") if peer.strip()
+        ))
+        min_hops = int(os.getenv("PING_MIN_HOPS", "2" if peers else "1"))
+        max_hops = int(os.getenv("PING_MAX_HOPS", "4" if peers else "1"))
+        hop_chance = float(os.getenv("PING_HOP_CHANCE", "0.5"))
+        timeout = float(os.getenv("PING_TIMEOUT_SECONDS", "2"))
+        if not 1 <= min_hops <= max_hops <= MAX_HOPS:
+            raise ValueError(f"Hop counts must satisfy 1 <= min <= max <= {MAX_HOPS}")
+        if not 0 <= hop_chance <= 1:
+            raise ValueError("PING_HOP_CHANCE must be between 0 and 1")
+        if not math.isfinite(timeout) or timeout <= 0:
+            raise ValueError("PING_TIMEOUT_SECONDS must be finite and positive")
+        return cls(
+            listen=os.getenv("PING_LISTEN", "0.0.0.0:50051"),
+            name=os.getenv("PING_NODE_NAME", socket.gethostname()),
+            version=os.getenv("PING_VERSION", "dev"),
+            peers=peers,
+            min_hops=min_hops,
+            max_hops=max_hops,
+            hop_chance=hop_chance,
+            timeout=timeout,
+        )
+
+
+class PingService(ping_pb2_grpc.PingServiceServicer):
+    def __init__(self, settings: Settings):
+        self.settings = settings
+        self.channels = [grpc.aio.insecure_channel(peer) for peer in settings.peers]
+        self.peers = [
+            (target, ping_pb2_grpc.PingServiceStub(channel))
+            for target, channel in zip(settings.peers, self.channels)
+        ]
+
+    async def close(self):
+        await asyncio.gather(*(channel.close() for channel in self.channels))
+
+    async def Ping(self, request, context):
+        request_id = request.request_id or uuid4().hex
+        hops = self.settings.min_hops
+        while hops < self.settings.max_hops and random.random() < self.settings.hop_chance:
+            hops += 1
+        return await self.visit(request_id, hops, context)
+
+    async def Relay(self, request, context):
+        return await self.visit(request.request_id, request.remaining_hops, context)
+
+    async def visit(self, request_id, remaining_hops, context):
+        if not REQUEST_ID.fullmatch(request_id) or not 1 <= remaining_hops <= MAX_HOPS:
+            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "Invalid request ID or hop count")
+
+        LOG.info("request_id=%s node=%s remaining_hops=%s", request_id, self.settings.name, remaining_hops)
+        reply = ping_pb2.PingReply(request_id=request_id)
+        reply.hops.add(node=self.settings.name, version=self.settings.version)
+        if remaining_hops == 1:
+            return reply
+
+        if not self.peers:
+            await context.abort(grpc.StatusCode.FAILED_PRECONDITION, "A relay hop needs a configured peer")
+
+        target, peer = random.choice(self.peers)
+        remaining_time = context.time_remaining()
+        timeout = self.settings.timeout if remaining_time is None else min(self.settings.timeout, remaining_time)
+        if timeout <= 0:
+            await context.abort(grpc.StatusCode.DEADLINE_EXCEEDED, "Ping deadline expired")
+
+        try:
+            downstream = await peer.Relay(
+                ping_pb2.RelayRequest(request_id=request_id, remaining_hops=remaining_hops - 1),
+                timeout=timeout,
+            )
+        except grpc.aio.AioRpcError as error:
+            LOG.warning(
+                "request_id=%s node=%s peer=%s status=%s",
+                request_id, self.settings.name, target, error.code().name,
+            )
+            await context.abort(error.code(), f"Relay failed for request {request_id}")
+
+        reply.hops.extend(downstream.hops)
+        return reply
+
+
+async def serve(settings: Settings):
+    server = grpc.aio.server()
+    service = PingService(settings)
+    ping_pb2_grpc.add_PingServiceServicer_to_server(service, server)
+    health_service = health.aio.HealthServicer()
+    health_pb2_grpc.add_HealthServicer_to_server(health_service, server)
+    stopping = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    previous_handler = signal.signal(signal.SIGTERM, lambda *_: loop.call_soon_threadsafe(stopping.set))
+
+    try:
+        server.add_insecure_port(settings.listen)
+        await health_service.set("", health_pb2.HealthCheckResponse.SERVING)
+        await health_service.set(SERVICE_NAME, health_pb2.HealthCheckResponse.SERVING)
+        await server.start()
+        LOG.info("node=%s listening=%s", settings.name, settings.listen)
+        await stopping.wait()
+    finally:
+        signal.signal(signal.SIGTERM, previous_handler)
+        await server.stop(grace=2)
+        await service.close()
+
+
+def main():
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    try:
+        settings = Settings.from_env()
+    except ValueError as error:
+        raise SystemExit(f"Invalid ping configuration: {error}") from error
+    try:
+        asyncio.run(serve(settings))
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

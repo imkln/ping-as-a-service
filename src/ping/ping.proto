@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package kubeseetl.ping.v1;
+
+service PingService {
+  rpc Ping(PingRequest) returns (PingReply);
+  rpc Relay(RelayRequest) returns (PingReply);
+}
+
+message PingRequest {
+  string request_id = 1;
+}
+
+message RelayRequest {
+  string request_id = 1;
+  uint32 remaining_hops = 2;
+}
+
+message PingReply {
+  string request_id = 1;
+  repeated Hop hops = 2;
+}
+
+message Hop {
+  string node = 1;
+  string version = 2;
+}
