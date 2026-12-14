@@ -8,7 +8,7 @@ Leadership made a passing simulation mandatory for every release. If our pretend
 
 ## About the project
 
-PtPaaS is an exaggerated company story for a Kubernetes learning project. You’ll take a gRPC service from a local kind cluster to production-like EKS, using Helm and Argo CD for GitOps and practicing PR previews, canary rollbacks, logging, metrics, autoscaling, and recovery.
+PtPaaS is an exaggerated company story for a Kubernetes learning project. You’ll take a gRPC service from a local kind cluster to production-like EKS, using Helm and Argo CD for GitOps and practicing PR previews, canary rollbacks, logging, metrics, autoscaling, and cluster upgrades.
 
 - [`src/ping/`](src/ping/) contains the gRPC service, client, and protocol. Any instance can forward a ping to a peer. The reply lists the request ID and each instance and version visited.
 - [`docs/tickets/`](docs/tickets/) contains the engineering backlog. Each ticket delivers a related piece of the system and gives you checkpoints with acceptance criteria. You work out the commands and implementation.
@@ -17,11 +17,14 @@ See [local development](docs/local-development.md) to run the ping service on yo
 
 ## Product tickets
 
+Tickets 1–4 run locally on kind. Tickets 5–7 use billable AWS resources. Recreate the EKS environment for each session and tear it down afterward.
+
 | Ticket | What ships | Status | Tools |
 | --- | --- | --- | --- |
 | [1. Run and inspect the beta on kind](docs/tickets/01-run-on-kind.md) | A containerized gRPC service reachable through a Kubernetes Service, with Pod replacement verified. | Released | Docker, kind, kubectl |
-| [2. Package and deploy from Git](docs/tickets/02-deploy-from-git.md) | Multi-hop pings between two Services, gRPC readiness checks, and deployment from Git. | Planned | Helm, Argo CD |
-| [3. Preview and release changes](docs/tickets/03-preview-and-release.md) | CI-built images, disposable PR environments, and an automatic canary abort when the smoke test fails. | Planned | GitHub Actions, Argo CD |
-| [4. Diagnose a failed ping](docs/tickets/04-diagnose-failures.md) | Centralized logs, a metrics dashboard, and alerts. Follow a failed ping across Pods by request ID. | Planned | OpenTelemetry Collector, Prometheus, Loki, Grafana |
-| [5. Recover after cluster loss](docs/tickets/05-recover-after-cluster-loss.md) | A fresh kind cluster rebuilt from Git with historical ping logs recovered from off-cluster backup. | Planned | kind, Argo CD, Loki |
-| [6. Run and scale on EKS](docs/tickets/06-run-on-eks.md) | An EKS deployment with authenticated gRPC, Pod and node autoscaling, a rehearsed upgrade, and verified teardown. | Planned | Amazon EKS, Terraform, GitHub Actions, Argo CD, k6, Karpenter |
+| [2. Package the ping service with Helm](docs/tickets/02-package-with-helm.md) | One Deployment with three replicas, DNS peer discovery and gRPC readiness checks in a Helm chart. | Released | Helm, kind |
+| [3. Diagnose a failed ping](docs/tickets/03-diagnose-failures.md) | Searchable logs, a metrics dashboard and alerts for failed pings. | Planned | OpenTelemetry Collector, Loki, Prometheus, Grafana |
+| [4. Scale Pods on kind](docs/tickets/04-scale-on-kind.md) | Pod autoscaling under load, resource limits and disruption budgets for worker maintenance. | Planned | kind, Metrics Server, k6 |
+| [5. Deploy to EKS](docs/tickets/05-deploy-to-eks.md) | A merge to main deploys a tested image to EKS behind an authenticated gRPC endpoint. | Planned | Terraform, Amazon EKS, Amazon ECR, GitHub Actions, Argo CD |
+| [6. Preview and release changes](docs/tickets/06-preview-and-release.md) | Isolated PR previews and automatic canary aborts when multi-hop pings fail. | Planned | GitHub Actions, Argo CD, Argo Rollouts |
+| [7. Scale and upgrade EKS](docs/tickets/07-operate-eks.md) | Workers that scale with demand and a verified cluster upgrade. | Planned | Amazon EKS, Karpenter, Terraform, k6 |

@@ -1,0 +1,10 @@
+replicaCount: 3
+
+image:
+  repository: ping-as-a-service
+  tag: dev
+
+ping:
+  minHops: 2
+  maxHops: 4
+  hopChance: 0.5

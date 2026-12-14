@@ -34,6 +34,8 @@ If the Service has no endpoints, compare its `spec.selector` with the Pods’ la
 | --- | --- |
 | `PING_LISTEN` | Bind address. Defaults to `0.0.0.0:50051` so other containers can reach the server. The examples above use `[::1]` to keep traffic local. |
 | `PING_PEERS` | Comma-separated gRPC addresses of peers that an instance may forward to. |
+| `PING_PEER_DNS` | Headless Service name for peer discovery on port 50051. Use instead of `PING_PEERS`. Each relay chooses a random address other than its own. |
+| `POD_IP` | The Pod’s own IP, supplied by Kubernetes for DNS peer discovery. |
 | `PING_MIN_HOPS`, `PING_MAX_HOPS` | Total instance visits including the entry instance. Defaults to 2–4 with peers, or 1–1 without. Maximum supported budget is 16. |
 | `PING_HOP_CHANCE` | Chance of adding each visit beyond the minimum, up to the maximum. Defaults to 0.5. |
 | `PING_NODE_NAME`, `PING_VERSION` | Labels returned for each visit. Default to the hostname and `dev`. |

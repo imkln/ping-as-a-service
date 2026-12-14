@@ -32,14 +32,20 @@ class Settings:
     max_hops: int
     hop_chance: float
     timeout: float
+    peer_dns: str = ""
+    pod_ip: str = ""
 
     @classmethod
     def from_env(cls) -> Settings:
         peers = tuple(dict.fromkeys(
             peer.strip() for peer in os.getenv("PING_PEERS", "").split(",") if peer.strip()
         ))
-        min_hops = int(os.getenv("PING_MIN_HOPS", "2" if peers else "1"))
-        max_hops = int(os.getenv("PING_MAX_HOPS", "4" if peers else "1"))
+        peer_dns = os.getenv("PING_PEER_DNS", "")
+        pod_ip = os.getenv("POD_IP", "")
+        if peer_dns and (peers or not pod_ip):
+            raise ValueError("PING_PEER_DNS requires POD_IP and cannot be combined with PING_PEERS")
+        min_hops = int(os.getenv("PING_MIN_HOPS", "2" if peers or peer_dns else "1"))
+        max_hops = int(os.getenv("PING_MAX_HOPS", "4" if peers or peer_dns else "1"))
         hop_chance = float(os.getenv("PING_HOP_CHANCE", "0.5"))
         timeout = float(os.getenv("PING_TIMEOUT_SECONDS", "2"))
         if not 1 <= min_hops <= max_hops <= MAX_HOPS:
@@ -53,11 +59,25 @@ class Settings:
             name=os.getenv("PING_NODE_NAME", socket.gethostname()),
             version=os.getenv("PING_VERSION", "dev"),
             peers=peers,
+            peer_dns=peer_dns,
+            pod_ip=pod_ip,
             min_hops=min_hops,
             max_hops=max_hops,
             hop_chance=hop_chance,
             timeout=timeout,
         )
+
+
+async def discover_peer(host: str, pod_ip: str) -> str | None:
+    family = socket.AF_INET6 if ":" in pod_ip else socket.AF_INET
+    records = await asyncio.get_running_loop().getaddrinfo(
+        host, 50051, family=family, type=socket.SOCK_STREAM
+    )
+    peers = {record[4][0] for record in records} - {pod_ip}
+    if not peers:
+        return None
+    ip = random.choice(tuple(peers))
+    return f"[{ip}]:50051" if family == socket.AF_INET6 else f"{ip}:50051"
 
 
 class PingService(ping_pb2_grpc.PingServiceServicer):
@@ -92,10 +112,23 @@ class PingService(ping_pb2_grpc.PingServiceServicer):
         if remaining_hops == 1:
             return reply
 
+        if self.settings.peer_dns:
+            try:
+                target = await discover_peer(self.settings.peer_dns, self.settings.pod_ip)
+            except socket.gaierror:
+                await context.abort(grpc.StatusCode.UNAVAILABLE, "Peer DNS lookup failed")
+            if not target:
+                await context.abort(grpc.StatusCode.UNAVAILABLE, "No other ready ping Pod")
+            async with grpc.aio.insecure_channel(target) as channel:
+                peer = ping_pb2_grpc.PingServiceStub(channel)
+                return await self.forward(reply, remaining_hops, context, target, peer)
+
         if not self.peers:
             await context.abort(grpc.StatusCode.FAILED_PRECONDITION, "A relay hop needs a configured peer")
+        return await self.forward(reply, remaining_hops, context, *random.choice(self.peers))
 
-        target, peer = random.choice(self.peers)
+    async def forward(self, reply, remaining_hops, context, target, peer):
+        request_id = reply.request_id
         remaining_time = context.time_remaining()
         timeout = self.settings.timeout if remaining_time is None else min(self.settings.timeout, remaining_time)
         if timeout <= 0:
