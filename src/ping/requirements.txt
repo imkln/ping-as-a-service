@@ -1,3 +1,6 @@
 grpcio==1.78.0
 grpcio-health-checking==1.78.0
 protobuf==6.33.6
+prometheus-client==0.26.0
+opentelemetry-sdk==1.46.1
+opentelemetry-exporter-otlp-proto-grpc==1.46.1

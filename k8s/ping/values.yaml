@@ -8,3 +8,5 @@ ping:
   minHops: 2
   maxHops: 4
   hopChance: 0.5
+
+traceEndpoint: http://otel-opentelemetry-collector.observability:4317

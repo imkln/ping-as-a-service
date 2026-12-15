@@ -1,0 +1,46 @@
+grafana.ini:
+  dashboards:
+    default_home_dashboard_path: /var/lib/grafana/dashboards/default/ping.json
+
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: prometheus
+        type: prometheus
+        url: http://prometheus-server:80
+        isDefault: true
+
+      - name: Loki
+        uid: loki
+        type: loki
+        url: http://loki-gateway
+        jsonData:
+          derivedFields:
+            - name: TraceID
+              matcherRegex: 'trace_id=([0-9a-f]{32})'
+              datasourceUid: tempo
+              url: '$${__value.raw}'
+              urlDisplayLabel: Open trace
+
+      - name: Tempo
+        uid: tempo
+        type: tempo
+        url: http://tempo:3200
+        jsonData:
+          tracesToLogsV2:
+            datasourceUid: loki
+            spanStartTimeShift: '-5s'
+            spanEndTimeShift: '5s'
+            customQuery: true
+            query: '{k8s_container_name="ping"} |= "$${__span.traceId}"'
+
+dashboardProviders:
+  dashboardproviders.yaml:
+    apiVersion: 1
+    providers:
+      - name: default
+        type: file
+        options:
+          path: /var/lib/grafana/dashboards/default

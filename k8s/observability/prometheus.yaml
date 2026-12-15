@@ -1,0 +1,9 @@
+server:
+  retention: 24h
+  persistentVolume:
+    size: 2Gi
+
+alertmanager:
+  enabled: false
+prometheus-pushgateway:
+  enabled: false

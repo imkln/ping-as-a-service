@@ -24,21 +24,21 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x0fping/ping.proto\x12\x11kubeseetl.ping.v1\"!\n\x0bPingRequest\x12\x12\n\nrequest_id\x18\x01 \x01(\t\":\n\x0cRelayRequest\x12\x12\n\nrequest_id\x18\x01 \x01(\t\x12\x16\n\x0eremaining_hops\x18\x02 \x01(\r\"E\n\tPingReply\x12\x12\n\nrequest_id\x18\x01 \x01(\t\x12$\n\x04hops\x18\x02 \x03(\x0b\x32\x16.kubeseetl.ping.v1.Hop\"$\n\x03Hop\x12\x0c\n\x04node\x18\x01 \x01(\t\x12\x0f\n\x07version\x18\x02 \x01(\t2\x9b\x01\n\x0bPingService\x12\x44\n\x04Ping\x12\x1e.kubeseetl.ping.v1.PingRequest\x1a\x1c.kubeseetl.ping.v1.PingReply\x12\x46\n\x05Relay\x12\x1f.kubeseetl.ping.v1.RelayRequest\x1a\x1c.kubeseetl.ping.v1.PingReplyb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x0fping/ping.proto\x12\x07ping.v1\"!\n\x0bPingRequest\x12\x12\n\nrequest_id\x18\x01 \x01(\t\":\n\x0cRelayRequest\x12\x12\n\nrequest_id\x18\x01 \x01(\t\x12\x16\n\x0eremaining_hops\x18\x02 \x01(\r\";\n\tPingReply\x12\x12\n\nrequest_id\x18\x01 \x01(\t\x12\x1a\n\x04hops\x18\x02 \x03(\x0b\x32\x0c.ping.v1.Hop\"$\n\x03Hop\x12\x0c\n\x04node\x18\x01 \x01(\t\x12\x0f\n\x07version\x18\x02 \x01(\t2s\n\x0bPingService\x12\x30\n\x04Ping\x12\x14.ping.v1.PingRequest\x1a\x12.ping.v1.PingReply\x12\x32\n\x05Relay\x12\x15.ping.v1.RelayRequest\x1a\x12.ping.v1.PingReplyb\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
 _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'ping.ping_pb2', _globals)
 if not _descriptor._USE_C_DESCRIPTORS:
   DESCRIPTOR._loaded_options = None
-  _globals['_PINGREQUEST']._serialized_start=38
-  _globals['_PINGREQUEST']._serialized_end=71
-  _globals['_RELAYREQUEST']._serialized_start=73
-  _globals['_RELAYREQUEST']._serialized_end=131
-  _globals['_PINGREPLY']._serialized_start=133
-  _globals['_PINGREPLY']._serialized_end=202
-  _globals['_HOP']._serialized_start=204
-  _globals['_HOP']._serialized_end=240
-  _globals['_PINGSERVICE']._serialized_start=243
-  _globals['_PINGSERVICE']._serialized_end=398
+  _globals['_PINGREQUEST']._serialized_start=28
+  _globals['_PINGREQUEST']._serialized_end=61
+  _globals['_RELAYREQUEST']._serialized_start=63
+  _globals['_RELAYREQUEST']._serialized_end=121
+  _globals['_PINGREPLY']._serialized_start=123
+  _globals['_PINGREPLY']._serialized_end=182
+  _globals['_HOP']._serialized_start=184
+  _globals['_HOP']._serialized_end=220
+  _globals['_PINGSERVICE']._serialized_start=222
+  _globals['_PINGSERVICE']._serialized_end=337
 # @@protoc_insertion_point(module_scope)

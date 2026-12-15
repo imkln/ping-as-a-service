@@ -1,19 +1,16 @@
 # Ticket 1 · Run and inspect the beta on kind
 
-> The beta ran on somebody’s laptop. Get it running in Kubernetes and verify how the Service behaves when a Pod disappears.
+## 1. Containerize the server
 
-See [local development](../local-development.md#test-on-kind) for testing the Service on kind.
+Package the gRPC server so it runs independently of a developer’s machine.
 
-## 1. Build the ping image
+## 2. Run the service on kind
 
-Write a Dockerfile for the supplied gRPC ping server. Build the image and check that the server answers a ping when run as a container.
+Give clients a stable address that survives Pod replacement.
 
-## 2. Deploy to kind
-
-Create a local kind cluster and make the image available to it. Use plain Kubernetes manifests to run two replicas in a Deployment and give it a Service that a client inside the cluster can reach.
+See [local development](../local-development.md#test-on-kind) for testing.
 
 ## Acceptance criteria
 
-- The kind node reports `Ready`, and the ping Deployment has two ready replicas.
-- A gRPC request sent through the Service from inside the cluster succeeds and identifies the ping Pod that handled it.
-- Delete one ping Pod and confirm the Deployment returns to two ready replicas.
+- A client can send a gRPC ping and identify the Pod that answered.
+- If a Pod disappears, Kubernetes restores the desired capacity without manual intervention. Clients can still use the same address.

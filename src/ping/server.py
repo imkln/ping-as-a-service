@@ -14,10 +14,9 @@ from uuid import uuid4
 import grpc
 from grpc_health.v1 import health, health_pb2, health_pb2_grpc
 
-from . import ping_pb2, ping_pb2_grpc
+from . import ping_pb2, ping_pb2_grpc, telemetry
 
-MAX_HOPS = 16
-SERVICE_NAME = "kubeseetl.ping.v1.PingService"
+SERVICE_NAME = ping_pb2.DESCRIPTOR.services_by_name["PingService"].full_name
 REQUEST_ID = re.compile(r"[A-Za-z0-9_.-]{1,64}")
 LOG = logging.getLogger(__name__)
 
@@ -34,6 +33,7 @@ class Settings:
     timeout: float
     peer_dns: str = ""
     pod_ip: str = ""
+    failure_rate: float = 0.0
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -47,11 +47,14 @@ class Settings:
         min_hops = int(os.getenv("PING_MIN_HOPS", "2" if peers or peer_dns else "1"))
         max_hops = int(os.getenv("PING_MAX_HOPS", "4" if peers or peer_dns else "1"))
         hop_chance = float(os.getenv("PING_HOP_CHANCE", "0.5"))
+        failure_rate = float(os.getenv("PING_FAILURE_RATE", "0"))
         timeout = float(os.getenv("PING_TIMEOUT_SECONDS", "2"))
-        if not 1 <= min_hops <= max_hops <= MAX_HOPS:
-            raise ValueError(f"Hop counts must satisfy 1 <= min <= max <= {MAX_HOPS}")
+        if not 1 <= min_hops <= max_hops:
+            raise ValueError("Hop counts must satisfy 1 <= min <= max")
         if not 0 <= hop_chance <= 1:
             raise ValueError("PING_HOP_CHANCE must be between 0 and 1")
+        if not 0 <= failure_rate <= 1:
+            raise ValueError("PING_FAILURE_RATE must be between 0 and 1")
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("PING_TIMEOUT_SECONDS must be finite and positive")
         return cls(
@@ -64,6 +67,7 @@ class Settings:
             min_hops=min_hops,
             max_hops=max_hops,
             hop_chance=hop_chance,
+            failure_rate=failure_rate,
             timeout=timeout,
         )
 
@@ -97,33 +101,50 @@ class PingService(ping_pb2_grpc.PingServiceServicer):
         hops = self.settings.min_hops
         while hops < self.settings.max_hops and random.random() < self.settings.hop_chance:
             hops += 1
-        return await self.visit(request_id, hops, context)
+        with telemetry.record_call("Ping", request_id, self.settings.name, context):
+            return await self.visit(request_id, hops - 1, context)
 
     async def Relay(self, request, context):
-        return await self.visit(request.request_id, request.remaining_hops, context)
+        with telemetry.record_call("Relay", request.request_id, self.settings.name, context):
+            return await self.visit(request.request_id, request.remaining_hops, context)
+
+    def log_hop(self, request_id, remaining_hops, peer, status, event):
+        LOG.log(
+            logging.INFO if status == grpc.StatusCode.OK else logging.WARNING,
+            "request_id=%s node=%s version=%s remaining_hops=%s peer=%s status=%s event=%s trace_id=%s",
+            request_id, self.settings.name, self.settings.version, remaining_hops, peer, status.name, event,
+            telemetry.trace_id(),
+        )
 
     async def visit(self, request_id, remaining_hops, context):
-        if not REQUEST_ID.fullmatch(request_id) or not 1 <= remaining_hops <= MAX_HOPS:
+        if not REQUEST_ID.fullmatch(request_id) or remaining_hops >= self.settings.max_hops:
             await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "Invalid request ID or hop count")
 
-        LOG.info("request_id=%s node=%s remaining_hops=%s", request_id, self.settings.name, remaining_hops)
+        if self.settings.failure_rate and random.random() < self.settings.failure_rate:
+            self.log_hop(request_id, remaining_hops, "-", grpc.StatusCode.UNAVAILABLE, "injected_failure")
+            await context.abort(grpc.StatusCode.UNAVAILABLE, "Simulated ping failure")
+
         reply = ping_pb2.PingReply(request_id=request_id)
         reply.hops.add(node=self.settings.name, version=self.settings.version)
-        if remaining_hops == 1:
+        if remaining_hops == 0:
+            self.log_hop(request_id, remaining_hops, "-", grpc.StatusCode.OK, "complete")
             return reply
 
         if self.settings.peer_dns:
             try:
                 target = await discover_peer(self.settings.peer_dns, self.settings.pod_ip)
             except socket.gaierror:
+                self.log_hop(request_id, remaining_hops, self.settings.peer_dns, grpc.StatusCode.UNAVAILABLE, "dns_error")
                 await context.abort(grpc.StatusCode.UNAVAILABLE, "Peer DNS lookup failed")
             if not target:
+                self.log_hop(request_id, remaining_hops, self.settings.peer_dns, grpc.StatusCode.UNAVAILABLE, "no_ready_peer")
                 await context.abort(grpc.StatusCode.UNAVAILABLE, "No other ready ping Pod")
             async with grpc.aio.insecure_channel(target) as channel:
                 peer = ping_pb2_grpc.PingServiceStub(channel)
                 return await self.forward(reply, remaining_hops, context, target, peer)
 
         if not self.peers:
+            self.log_hop(request_id, remaining_hops, "-", grpc.StatusCode.FAILED_PRECONDITION, "no_peer")
             await context.abort(grpc.StatusCode.FAILED_PRECONDITION, "A relay hop needs a configured peer")
         return await self.forward(reply, remaining_hops, context, *random.choice(self.peers))
 
@@ -132,20 +153,20 @@ class PingService(ping_pb2_grpc.PingServiceServicer):
         remaining_time = context.time_remaining()
         timeout = self.settings.timeout if remaining_time is None else min(self.settings.timeout, remaining_time)
         if timeout <= 0:
+            self.log_hop(request_id, remaining_hops, target, grpc.StatusCode.DEADLINE_EXCEEDED, "deadline")
             await context.abort(grpc.StatusCode.DEADLINE_EXCEEDED, "Ping deadline expired")
 
         try:
             downstream = await peer.Relay(
                 ping_pb2.RelayRequest(request_id=request_id, remaining_hops=remaining_hops - 1),
                 timeout=timeout,
+                metadata=telemetry.relay_metadata(),
             )
         except grpc.aio.AioRpcError as error:
-            LOG.warning(
-                "request_id=%s node=%s peer=%s status=%s",
-                request_id, self.settings.name, target, error.code().name,
-            )
+            self.log_hop(request_id, remaining_hops, target, error.code(), "relay")
             await context.abort(error.code(), f"Relay failed for request {request_id}")
 
+        self.log_hop(request_id, remaining_hops, target, grpc.StatusCode.OK, "relay")
         reply.hops.extend(downstream.hops)
         return reply
 
@@ -180,6 +201,7 @@ def main():
     except ValueError as error:
         raise SystemExit(f"Invalid ping configuration: {error}") from error
     try:
+        telemetry.configure(settings.name, settings.version)
         asyncio.run(serve(settings))
     except KeyboardInterrupt:
         pass

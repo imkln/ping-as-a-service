@@ -35,12 +35,12 @@ class PingServiceStub(object):
             channel: A grpc.Channel.
         """
         self.Ping = channel.unary_unary(
-                '/kubeseetl.ping.v1.PingService/Ping',
+                '/ping.v1.PingService/Ping',
                 request_serializer=ping_dot_ping__pb2.PingRequest.SerializeToString,
                 response_deserializer=ping_dot_ping__pb2.PingReply.FromString,
                 _registered_method=True)
         self.Relay = channel.unary_unary(
-                '/kubeseetl.ping.v1.PingService/Relay',
+                '/ping.v1.PingService/Relay',
                 request_serializer=ping_dot_ping__pb2.RelayRequest.SerializeToString,
                 response_deserializer=ping_dot_ping__pb2.PingReply.FromString,
                 _registered_method=True)
@@ -76,9 +76,9 @@ def add_PingServiceServicer_to_server(servicer, server):
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
-            'kubeseetl.ping.v1.PingService', rpc_method_handlers)
+            'ping.v1.PingService', rpc_method_handlers)
     server.add_generic_rpc_handlers((generic_handler,))
-    server.add_registered_method_handlers('kubeseetl.ping.v1.PingService', rpc_method_handlers)
+    server.add_registered_method_handlers('ping.v1.PingService', rpc_method_handlers)
 
 
  # This class is part of an EXPERIMENTAL API.
@@ -99,7 +99,7 @@ class PingService(object):
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/kubeseetl.ping.v1.PingService/Ping',
+            '/ping.v1.PingService/Ping',
             ping_dot_ping__pb2.PingRequest.SerializeToString,
             ping_dot_ping__pb2.PingReply.FromString,
             options,
@@ -126,7 +126,7 @@ class PingService(object):
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/kubeseetl.ping.v1.PingService/Relay',
+            '/ping.v1.PingService/Relay',
             ping_dot_ping__pb2.RelayRequest.SerializeToString,
             ping_dot_ping__pb2.PingReply.FromString,
             options,

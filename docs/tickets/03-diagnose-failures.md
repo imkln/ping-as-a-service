@@ -1,22 +1,26 @@
 # Ticket 3 · Diagnose a failed ping
 
-> All replicas can be ready while a relay fails. Give on-call a way to find the failed hop and see how many requests are affected.
+A ping can fail while every Pod reports ready. On-call needs to know how widespread the failure is and where it started.
 
-## 1. Trace a ping through the logs
+## 1. Centralize logs in Loki
 
-Use the request ID to follow a ping across Pod logs. Include the peer, version and gRPC status so a failed relay can be traced back to the server that attempted it.
+Make logs from all ping replicas searchable by request ID, even after a Pod is replaced.
 
-## 2. Collect logs and metrics on kind
+## 2. Measure service health with Prometheus
 
-Collect logs with OpenTelemetry Collector and store them in Loki. Use Prometheus to track request rate, errors, latency and resource usage. Keep request IDs in logs so each ping doesn’t create a new metric series.
+Track how often client requests fail or slow down and how much capacity the service uses.
 
-## 3. Set up Grafana
+## 3. Trace pings with Tempo
 
-Provision the data sources, a dashboard and an alert for sustained ping failures using local configuration in the repository.
+Show the path of a ping across Pods and how long each hop took.
+
+## 4. Investigate failures in Grafana
+
+Bring metrics, traces and logs together in a dashboard for on-call.
 
 ## Acceptance criteria
 
-- A failed ping’s request ID leads to the failed hop and gRPC status in Loki, even after the Pod is replaced.
-- Prometheus reports the expected counts for a known batch of successful and failed requests.
-- Grafana shows request rate, errors and latency alongside Pod and node CPU and memory usage.
-- Sustained relay failures trigger the alert while all replicas remain ready. The alert clears after successful traffic resumes.
+- Request counts match client traffic, regardless of how many hops each ping makes.
+- The dashboard shows request rate, errors and latency alongside Pod and node CPU and memory usage.
+- After a Pod is replaced, on-call can still identify the failing hop and its original gRPC error.
+- A failed trace links to the logs for the same request.

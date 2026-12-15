@@ -9,6 +9,9 @@ spec:
   replicas: {{ .Values.replicaCount }}
   template:
     metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
       labels:
         app: ping
     spec:
@@ -16,6 +19,12 @@ spec:
       - name: ping
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
         env:
+        - name: PING_METRICS_PORT
+          value: "8000"
+        {{- with .Values.traceEndpoint }}
+        - name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+          value: {{ . | quote }}
+        {{- end }}
         - name: POD_IP
           valueFrom:
             fieldRef:
@@ -30,6 +39,10 @@ spec:
           value: {{ .Values.ping.maxHops | quote }}
         - name: PING_HOP_CHANCE
           value: {{ .Values.ping.hopChance | quote }}
+        {{- with .Values.ping.failureRate }}
+        - name: PING_FAILURE_RATE
+          value: {{ . | quote }}
+        {{- end }}
         ports:
         - containerPort: 50051
         readinessProbe:

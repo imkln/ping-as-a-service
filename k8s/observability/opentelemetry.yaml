@@ -1,0 +1,35 @@
+mode: daemonset
+
+image:
+  repository: otel/opentelemetry-collector-k8s
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 256Mi
+
+presets:
+  logsCollection:
+    enabled: true
+
+service:
+  enabled: true
+
+config:
+  exporters:
+    otlp_http/loki:
+      endpoint: http://loki-gateway/otlp
+    otlp_http/tempo:
+      endpoint: http://tempo:4318
+  service:
+    pipelines:
+      logs:
+        receivers: [file_log]
+        exporters: [otlp_http/loki]
+      metrics: null
+      traces:
+        receivers: [otlp]
+        processors: [memory_limiter, batch]
+        exporters: [otlp_http/tempo]

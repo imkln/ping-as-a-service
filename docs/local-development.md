@@ -1,10 +1,16 @@
 # Local development
 
-Run the examples from the repository root with Python 3.14.
+Run commands from the repository root.
 
-## Run the ping service
+## Run the ping service locally
 
-Install the ping dependencies with `python -m pip install -r src/ping/requirements.txt`. To see one instance forward a ping to another, start one server in each of two terminals:
+Requires Python 3.10 or later.
+
+```sh
+python -m pip install -r src/ping/requirements.txt
+```
+
+Run each server in a separate terminal.
 
 ```sh
 PYTHONPATH=src PING_NODE_NAME=alpha PING_LISTEN='[::1]:50051' PING_PEERS='[::1]:50052' PING_MAX_HOPS=2 python -m ping.server
@@ -14,41 +20,82 @@ PYTHONPATH=src PING_NODE_NAME=alpha PING_LISTEN='[::1]:50051' PING_PEERS='[::1]:
 PYTHONPATH=src PING_NODE_NAME=beta PING_LISTEN='[::1]:50052' PING_PEERS='[::1]:50051' PING_MAX_HOPS=2 python -m ping.server
 ```
 
-In a third terminal, send a ping to either instance:
+Ping from a third terminal.
 
 ```sh
 PYTHONPATH=src python -m ping.client '[::1]:50051'
 ```
 
-The reply should list `alpha` and then `beta`. With no peers configured, the server defaults to a single-visit reply.
+Expect `alpha` → `beta`. [Ping configuration](../src/ping/README.md)
+
+## Deploy the ping service on kind
+
+Requires Docker, kind, kubectl and Helm.
+
+Start Docker. Create the cluster once.
+
+```sh
+kind create cluster
+```
+
+Build and deploy.
+
+```sh
+kubectl config use-context kind-kind
+docker build -t ping-as-a-service:dev src/ping
+kind load docker-image ping-as-a-service:dev
+helm upgrade --install ping ./k8s/ping -n dev --create-namespace --wait
+```
+
+After code changes, rebuild and restart.
+
+```sh
+docker build -t ping-as-a-service:dev src/ping
+kind load docker-image ping-as-a-service:dev
+kubectl rollout restart deployment/ping-deployment -n dev
+kubectl rollout status deployment/ping-deployment -n dev
+```
 
 ## Test on kind
 
-Use the Service name and its `port` when sending a ping from inside the cluster. The Service forwards to the container’s `targetPort`. For the default server settings, use TCP port `50051` for both.
+```sh
+kubectl exec -n dev deployment/ping-deployment -- python -m ping.client ping-service:50051
+```
 
-If the Service has no endpoints, compare its `spec.selector` with the Pods’ labels and check their readiness. Changing the Service’s `metadata.name` creates a second Service when you apply the manifest. The original Service stays in the cluster.
+Expect a request ID and 2–4 hops. Consecutive Pods should differ.
 
-### Ping configuration
-
-| Variable | Effect |
-| --- | --- |
-| `PING_LISTEN` | Bind address. Defaults to `0.0.0.0:50051` so other containers can reach the server. The examples above use `[::1]` to keep traffic local. |
-| `PING_PEERS` | Comma-separated gRPC addresses of peers that an instance may forward to. |
-| `PING_PEER_DNS` | Headless Service name for peer discovery on port 50051. Use instead of `PING_PEERS`. Each relay chooses a random address other than its own. |
-| `POD_IP` | The Pod’s own IP, supplied by Kubernetes for DNS peer discovery. |
-| `PING_MIN_HOPS`, `PING_MAX_HOPS` | Total instance visits including the entry instance. Defaults to 2–4 with peers, or 1–1 without. Maximum supported budget is 16. |
-| `PING_HOP_CHANCE` | Chance of adding each visit beyond the minimum, up to the maximum. Defaults to 0.5. |
-| `PING_NODE_NAME`, `PING_VERSION` | Labels returned for each visit. Default to the hostname and `dev`. |
-| `PING_TIMEOUT_SECONDS` | Maximum time an outbound relay call can wait. Defaults to 2 seconds. |
-
-The entry instance chooses the hop budget. Each relay consumes one visit, so peers can point back at one another without creating an endless request. The server also implements the standard gRPC health service. It is meant for a local or private lab network.
-
-Set the minimum and maximum to the same value for a repeatable hop count. Use a range and a hop chance when you want mixed request lengths during a lab.
-
-### Update the gRPC contract
-
-[ping.proto](../src/ping/ping.proto) is the source for the checked-in Python stubs. If you change it, regenerate them from the repo root with `grpcio-tools==1.78.0` installed.
+## Deploy monitoring on kind
 
 ```sh
-python -m grpc_tools.protoc -Isrc --python_out=src --grpc_python_out=src src/ping/ping.proto
+helm repo add grafana-community https://grafana-community.github.io/helm-charts
+helm repo add open-telemetry https://open-telemetry.github.io/opentelemetry-helm-charts
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+
+helm upgrade --install loki grafana-community/loki --version 22.1.0 -n observability --create-namespace -f k8s/observability/loki.yaml --wait
+helm upgrade --install prometheus prometheus-community/prometheus --version 31.2.0 -n observability -f k8s/observability/prometheus.yaml --wait
+helm upgrade --install tempo grafana-community/tempo --version 3.2.2 -n observability -f k8s/observability/tempo.yaml --wait
+helm upgrade --install otel open-telemetry/opentelemetry-collector --version 0.185.0 -n observability -f k8s/observability/opentelemetry.yaml --wait
+helm upgrade --install grafana grafana-community/grafana --version 15.0.0 -n observability \
+  -f k8s/observability/grafana.yaml \
+  --set-file dashboards.default.ping.json=k8s/observability/dashboards/ping.json --wait
+```
+
+## Open Grafana
+
+Copy the printed password. Leave the port forward running.
+
+```sh
+kubectl get secret grafana -n observability -o jsonpath='{.data.admin-password}' | base64 -d
+echo
+kubectl port-forward -n observability svc/grafana 3000:80
+```
+
+Sign in to [Grafana](http://localhost:3000/d/ping-overview/ping-as-a-service) as `admin`.
+
+## Delete the local cluster
+
+This deletes all workloads and stored data in the default kind cluster.
+
+```sh
+kind delete cluster --name kind
 ```
