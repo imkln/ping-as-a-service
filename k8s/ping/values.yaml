@@ -1,12 +1,19 @@
-replicaCount: 3
+autoscaling:
+  minReplicas: 3
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+
+podDisruptionBudget:
+  maxUnavailable: 1
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 64Mi
+  limits:
+    cpu: 250m
+    memory: 128Mi
 
 image:
   repository: ping-as-a-service
   tag: dev
-
-ping:
-  minHops: 2
-  maxHops: 4
-  hopChance: 0.5
-
-traceEndpoint: http://otel-opentelemetry-collector.observability:4317
