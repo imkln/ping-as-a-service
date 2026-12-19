@@ -1,4 +1,4 @@
-# Ticket 6 · Deploy from Git
+# Ticket 6 · Deploy applications with GitOps
 
 ## 1. Publish tested images
 

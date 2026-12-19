@@ -1,0 +1,43 @@
+name: Deploy
+run-name: ${{ inputs.action }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [Deploy, Destroy]
+        default: Deploy
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  TF_VAR_app_name: ping
+  TF_VAR_api_access_cidrs: '["${{ secrets.EKS_API_CIDR }}"]'
+  AWS_REGION: us-east-1
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform/eks
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/${{ env.TF_VAR_app_name }}-eks-deploy
+          mask-aws-account-id: true
+
+      - run: terraform init -backend-config="bucket=${{ env.TF_VAR_app_name }}-terraform-state-${{ secrets.AWS_ACCOUNT_ID }}"
+
+      - if: inputs.action == 'Deploy'
+        run: terraform apply -auto-approve
+
+      - if: inputs.action == 'Destroy'
+        run: terraform destroy -auto-approve
