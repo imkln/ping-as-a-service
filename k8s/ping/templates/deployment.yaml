@@ -1,3 +1,5 @@
+{{- $repository := required "image.repository is required" .Values.image.repository -}}
+{{- $tag := required "image.tag is required" .Values.image.tag -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -23,7 +25,7 @@ spec:
             app: ping
       containers:
       - name: ping
-        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        image: "{{ $repository }}:{{ $tag }}"
         resources:
           {{- toYaml .Values.resources | nindent 10 }}
         env:
@@ -38,7 +40,7 @@ spec:
         - name: PING_PEER_DNS
           value: ping-peers
         - name: PING_VERSION
-          value: {{ .Values.image.tag | quote }}
+          value: {{ $tag | quote }}
         ports:
         - containerPort: 50051
         readinessProbe:

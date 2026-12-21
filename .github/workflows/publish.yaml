@@ -1,7 +1,8 @@
 name: Publish
-run-name: Publish ${{ github.sha }}
+run-name: Publish ${{ github.event.pull_request.head.sha || github.sha }}
 
 on:
+  pull_request:
   workflow_dispatch:
   push:
     branches: [main]
@@ -11,7 +12,7 @@ on:
       - .github/workflows/publish.yaml
 
 concurrency:
-  group: publish
+  group: publish-${{ github.event.pull_request.number || github.ref }}
 
 env:
   APP_NAME: ping
@@ -19,39 +20,48 @@ env:
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main' || github.event.pull_request.head.repo.full_name == github.repository
+    env:
+      IMAGE_TAG: ${{ github.event.pull_request.head.sha || github.sha }}
+      REPOSITORY: ${{ github.event_name == 'pull_request' && 'ping-preview' || 'ping' }}
     permissions:
       contents: read
       id-token: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.IMAGE_TAG }}
+          persist-credentials: false
+
+      - name: Build
+        run: docker build -t "$REPOSITORY:$IMAGE_TAG" src/ping
+
+      - name: Test
+        run: docker run --rm -v "$PWD/tests:/tests:ro" "$REPOSITORY:$IMAGE_TAG" python -m unittest discover -s /tests
+
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           aws-region: ${{ env.AWS_REGION }}
-          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/${{ env.APP_NAME }}-eks-deploy
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/${{ env.APP_NAME }}-image-publisher
           mask-aws-account-id: true
-
-      - name: Build
-        run: docker build -t "$APP_NAME:$GITHUB_SHA" src/ping
-
-      - name: Test
-        run: docker run --rm -v "$PWD/tests:/tests:ro" "$APP_NAME:$GITHUB_SHA" python -m unittest discover -s /tests
 
       - name: Publish
         env:
           REGISTRY: ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com
         run: |
-          images=$(aws ecr batch-get-image --repository-name "$APP_NAME" --image-ids imageTag="$GITHUB_SHA" \
+          images=$(aws ecr batch-get-image --repository-name "$REPOSITORY" --image-ids imageTag="$IMAGE_TAG" \
             --query 'length(images)' --output text)
           if [[ "$images" == 1 ]]; then
             exit 0
           fi
 
           aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
-          docker tag "$APP_NAME:$GITHUB_SHA" "$REGISTRY/$APP_NAME:$GITHUB_SHA"
-          docker push "$REGISTRY/$APP_NAME:$GITHUB_SHA"
+          docker tag "$REPOSITORY:$IMAGE_TAG" "$REGISTRY/$REPOSITORY:$IMAGE_TAG"
+          docker push "$REGISTRY/$REPOSITORY:$IMAGE_TAG"
 
   release:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: publish
     runs-on: ubuntu-latest
     permissions:

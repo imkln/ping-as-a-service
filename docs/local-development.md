@@ -42,24 +42,25 @@ Build and deploy.
 
 ```sh
 kubectl config use-context kind-kind
-docker build -t ping-as-a-service:dev src/ping
-kind load docker-image ping-as-a-service:dev
-helm upgrade --install ping ./k8s/ping -n dev --create-namespace --wait
+docker build -t ping-as-a-service:local src/ping
+kind load docker-image ping-as-a-service:local
+helm template ping ./k8s/ping -n local | kubectl apply -n local -f -
+kubectl rollout status deployment/ping-deployment -n local
 ```
 
 After code changes, rebuild and restart.
 
 ```sh
-docker build -t ping-as-a-service:dev src/ping
-kind load docker-image ping-as-a-service:dev
-kubectl rollout restart deployment/ping-deployment -n dev
-kubectl rollout status deployment/ping-deployment -n dev
+docker build -t ping-as-a-service:local src/ping
+kind load docker-image ping-as-a-service:local
+kubectl rollout restart deployment/ping-deployment -n local
+kubectl rollout status deployment/ping-deployment -n local
 ```
 
 ## Test on kind
 
 ```sh
-kubectl exec -n dev deployment/ping-deployment -- python -m ping.client ping-service:50051
+kubectl exec -n local deployment/ping-deployment -- python -m ping.client ping-service:50051
 ```
 
 Expect a request ID and 2–4 hops. Consecutive Pods should differ.

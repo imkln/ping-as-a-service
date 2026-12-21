@@ -29,5 +29,8 @@ set_access "$cidrs"
 aws eks update-kubeconfig --name "$cluster"
 helm upgrade --install argocd argo-cd --repo https://argoproj.github.io/argo-helm \
   --version 10.20.12 -n argocd --create-namespace -f values.yaml --wait
+
+envsubst '$ECR_REPOSITORY' < applications/ping.yaml.tmpl > applications/ping.yaml
+envsubst '$ECR_REPOSITORY' < applications/previews.yaml.tmpl > applications/previews.yaml
+
 kubectl apply -f applications/
-envsubst '$ECR_REPOSITORY' < applications/ping.yaml.tmpl | kubectl apply -f -

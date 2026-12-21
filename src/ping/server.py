@@ -60,7 +60,7 @@ class Settings:
         return cls(
             listen=os.getenv("PING_LISTEN", "0.0.0.0:50051"),
             name=os.getenv("PING_NODE_NAME", socket.gethostname()),
-            version=os.getenv("PING_VERSION", "dev"),
+            version=os.getenv("PING_VERSION", "local"),
             peers=peers,
             peer_dns=peer_dns,
             pod_ip=pod_ip,

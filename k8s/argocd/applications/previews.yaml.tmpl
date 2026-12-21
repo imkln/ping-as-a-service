@@ -1,0 +1,39 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: ping-previews
+  namespace: argocd
+spec:
+  generators:
+    - pullRequest:
+        github:
+          owner: imkln
+          repo: ping-as-a-service
+
+  template:
+    metadata:
+      name: 'ping-pr-{{number}}'
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/imkln/ping-as-a-service.git
+        targetRevision: main
+        path: k8s/ping
+        helm:
+          valueFiles:
+            - environments/preview/values.yaml
+          parameters:
+            - name: image.repository
+              value: "${ECR_REPOSITORY}-preview"
+            - name: image.tag
+              value: '{{head_sha}}'
+              forceString: true
+
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: 'pr-{{number}}'
+
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true

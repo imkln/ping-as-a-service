@@ -21,6 +21,8 @@ spec:
         targetRevision: main
         path: k8s/ping
         helm:
+          valueFiles:
+            - environments/prod/values.yaml
           parameters:
             - name: image.repository
               value: "${ECR_REPOSITORY}"
@@ -30,11 +32,9 @@ spec:
 
       destination:
         server: https://kubernetes.default.svc
-        namespace: dev
+        namespace: prod
 
       syncPolicy:
         automated:
           prune: true
           selfHeal: true
-        syncOptions:
-          - CreateNamespace=true

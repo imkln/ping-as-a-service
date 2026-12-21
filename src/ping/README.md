@@ -9,7 +9,7 @@
 | `PING_MIN_HOPS`, `PING_MAX_HOPS` | Total instance visits including the entry instance. Defaults to 2–4 with peers, or 1–1 without. |
 | `PING_HOP_CHANCE` | Chance of adding each visit beyond the minimum, up to the maximum. Defaults to 0.5. |
 | `PING_FAILURE_RATE` | Probability of returning `UNAVAILABLE` on each visit, including the first. Defaults to 0 (disabled). |
-| `PING_NODE_NAME`, `PING_VERSION` | Labels returned for each visit. Default to the hostname and `dev`. |
+| `PING_NODE_NAME`, `PING_VERSION` | Labels returned for each visit. Default to the hostname and `local`. |
 | `PING_TIMEOUT_SECONDS` | Maximum time an outbound relay call can wait. Defaults to 2 seconds. |
 
 ## Update the gRPC contract
