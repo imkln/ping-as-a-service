@@ -30,8 +30,6 @@ sequenceDiagram
     A-->>Client: A → B → C
 ```
 
-[Ping service](src/ping/README.md) · [Local development](docs/local-development.md)
-
 ## Product tickets
 
 Tickets 1–4 used kind for local development. The current chart targets EKS production and pull request previews.
