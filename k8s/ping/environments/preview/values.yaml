@@ -1,3 +1,4 @@
 autoscaling:
   minReplicas: 3
   maxReplicas: 3
+  targetCPUUtilizationPercentage: 70

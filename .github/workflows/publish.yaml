@@ -6,10 +6,6 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - src/ping/**
-      - tests/test_ping.py
-      - .github/workflows/publish.yaml
 
 concurrency:
   group: publish-${{ github.event.pull_request.number || github.ref }}

@@ -43,6 +43,10 @@ resource "aws_eks_node_group" "workers" {
     max_size     = var.workers.max_size
   }
 
+  lifecycle {
+    ignore_changes = [scaling_config[0].desired_size]
+  }
+
   depends_on = [
     aws_iam_role_policy_attachment.workers,
     aws_route_table_association.workers,
@@ -76,4 +80,15 @@ resource "aws_eks_addon" "ebs_csi" {
     aws_eks_addon.system["eks-pod-identity-agent"],
     aws_iam_role_policy_attachment.ebs_csi,
   ]
+}
+
+data "aws_caller_identity" "current" {}
+
+resource "aws_eks_pod_identity_association" "autoscaler" {
+  cluster_name    = aws_eks_cluster.this.name
+  namespace       = "kube-system"
+  service_account = "cluster-autoscaler"
+  role_arn        = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.app_name}-eks-cluster-autoscaler"
+
+  depends_on = [aws_eks_addon.system["eks-pod-identity-agent"]]
 }

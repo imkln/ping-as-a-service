@@ -30,6 +30,7 @@ aws eks update-kubeconfig --name "$cluster"
 helm upgrade --install argocd argo-cd --repo https://argoproj.github.io/argo-helm \
   --version 10.20.12 -n argocd --create-namespace -f values.yaml --wait
 
+envsubst '$TF_VAR_app_name $AWS_REGION' < applications/autoscaler.yaml.tmpl > applications/autoscaler.yaml
 envsubst '$ECR_REPOSITORY' < applications/ping.yaml.tmpl > applications/ping.yaml
 envsubst '$ECR_REPOSITORY' < applications/previews.yaml.tmpl > applications/previews.yaml
 

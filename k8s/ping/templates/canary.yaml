@@ -1,0 +1,34 @@
+{{- if .Values.canary }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: ping-canary
+spec:
+  selector:
+    app: ping
+    track: canary
+  ports:
+    - port: 50051
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: ping-smoke-test
+spec:
+  metrics:
+    - name: ping
+      count: 1
+      provider:
+        job:
+          spec:
+            backoffLimit: 0
+            activeDeadlineSeconds: 60
+            template:
+              spec:
+                restartPolicy: Never
+                containers:
+                  - name: ping-check
+                    image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+                    command: ["python", "-m", "ping.client"]
+                    args: ["ping-canary:50051"]
+{{- end }}

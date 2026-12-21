@@ -27,7 +27,7 @@ variable "workers" {
     disk_size      = optional(number)
     desired_size   = optional(number, 2)
     min_size       = optional(number, 2)
-    max_size       = optional(number, 2)
+    max_size       = optional(number, 4)
   })
   default = {}
 

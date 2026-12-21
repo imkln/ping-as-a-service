@@ -1,10 +1,25 @@
-{{- $repository := required "image.repository is required" .Values.image.repository -}}
-{{- $tag := required "image.tag is required" .Values.image.tag -}}
-apiVersion: apps/v1
-kind: Deployment
+{{- $image := .Values.image | default dict -}}
+{{- $repository := required "image.repository is required" $image.repository -}}
+{{- $tag := required "image.tag is required" $image.tag -}}
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
 metadata:
   name: ping-deployment
 spec:
+  strategy:
+    {{- with .Values.canary }}
+    canary:
+      canaryMetadata:
+        labels:
+          track: canary
+      steps:
+        - setWeight: {{ .weight }}
+        - analysis:
+            templates:
+              - templateName: ping-smoke-test
+    {{- else }}
+    canary: {}
+    {{- end }}
   selector:
     matchLabels:
       app: ping

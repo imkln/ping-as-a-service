@@ -8,8 +8,6 @@ Package the gRPC server so it runs independently of a developer’s machine.
 
 Give clients a stable address that survives Pod replacement.
 
-See [local development](../local-development.md#test-on-kind) for testing.
-
 ## Acceptance criteria
 
 - A client can send a gRPC ping and identify the Pod that answered.
