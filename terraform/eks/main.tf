@@ -25,6 +25,10 @@ resource "aws_eks_addon" "network" {
 
   cluster_name = aws_eks_cluster.this.name
   addon_name   = each.key
+
+  configuration_values = each.key == "vpc-cni" ? jsonencode({
+    enableNetworkPolicy = "true"
+  }) : null
 }
 
 resource "aws_eks_node_group" "workers" {
