@@ -44,8 +44,6 @@ spec:
         resources:
           {{- toYaml .Values.resources | nindent 10 }}
         env:
-        - name: PING_FAILURE_RATE
-          value: "1"
         - name: PING_METRICS_PORT
           value: "8000"
         - name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
