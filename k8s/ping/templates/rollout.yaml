@@ -58,6 +58,8 @@ spec:
           value: {{ $tag | quote }}
         ports:
         - containerPort: 50051
+          protocol: TCP
         readinessProbe:
           grpc:
             port: 50051
+            service: ""
