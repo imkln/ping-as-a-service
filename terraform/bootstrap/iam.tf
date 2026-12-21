@@ -135,9 +135,12 @@ resource "aws_iam_role_policy" "deploy" {
         }
       },
       {
-        Effect   = "Allow"
-        Action   = "iam:GetRole"
-        Resource = "arn:aws:iam::${local.account}:role/aws-service-role/eks-nodegroup.amazonaws.com/AWSServiceRoleForAmazonEKSNodegroup"
+        Effect = "Allow"
+        Action = "iam:GetRole"
+        Resource = [
+          aws_iam_role.autoscaler.arn,
+          "arn:aws:iam::${local.account}:role/aws-service-role/eks-nodegroup.amazonaws.com/AWSServiceRoleForAmazonEKSNodegroup"
+        ]
       },
       {
         Effect   = "Allow"
