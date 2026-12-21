@@ -1,0 +1,78 @@
+name: Publish
+run-name: Publish ${{ github.sha }}
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - src/ping/**
+      - tests/test_ping.py
+      - .github/workflows/publish.yaml
+
+concurrency:
+  group: publish
+
+env:
+  APP_NAME: ping
+  AWS_REGION: us-east-1
+
+jobs:
+  publish:
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/${{ env.APP_NAME }}-eks-deploy
+          mask-aws-account-id: true
+
+      - name: Build
+        run: docker build -t "$APP_NAME:$GITHUB_SHA" src/ping
+
+      - name: Test
+        run: docker run --rm -v "$PWD/tests:/tests:ro" "$APP_NAME:$GITHUB_SHA" python -m unittest discover -s /tests
+
+      - name: Publish
+        env:
+          REGISTRY: ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com
+        run: |
+          images=$(aws ecr batch-get-image --repository-name "$APP_NAME" --image-ids imageTag="$GITHUB_SHA" \
+            --query 'length(images)' --output text)
+          if [[ "$images" == 1 ]]; then
+            exit 0
+          fi
+
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+          docker tag "$APP_NAME:$GITHUB_SHA" "$REGISTRY/$APP_NAME:$GITHUB_SHA"
+          docker push "$REGISTRY/$APP_NAME:$GITHUB_SHA"
+
+  release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Release
+        run: |
+          if git show-ref --verify --quiet refs/remotes/origin/gitops; then
+            git switch --track origin/gitops
+          else
+            git switch --orphan gitops
+          fi
+
+          printf 'image:\n  tag: "%s"\n' "$GITHUB_SHA" > ping.yaml
+          git add ping.yaml
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Release ping $GITHUB_SHA"
+          git push origin HEAD:gitops

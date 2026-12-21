@@ -63,6 +63,10 @@ resource "aws_eks_addon" "ebs_csi" {
   cluster_name = aws_eks_cluster.this.name
   addon_name   = "aws-ebs-csi-driver"
 
+  configuration_values = jsonencode({
+    defaultStorageClass = { enabled = true }
+  })
+
   pod_identity_association {
     service_account = "ebs-csi-controller-sa"
     role_arn        = aws_iam_role.ebs_csi.arn

@@ -45,7 +45,10 @@ resource "aws_iam_role_policy" "deploy" {
           "eks:DeleteNodegroup",
           "eks:CreateAddon",
           "eks:UpdateAddon",
-          "eks:DeleteAddon"
+          "eks:DeleteAddon",
+          "eks:CreatePodIdentityAssociation",
+          "eks:UpdatePodIdentityAssociation",
+          "eks:DeletePodIdentityAssociation"
         ]
         Resource = [
           "${local.eks_arn}:cluster/${var.app_name}",
@@ -122,6 +125,11 @@ resource "aws_iam_role_policy" "deploy" {
             "iam:PolicyARN" = "arn:aws:iam::aws:policy/AmazonEBSCSIDriverPolicyV2"
           }
         }
+      },
+      {
+        Effect   = "Allow"
+        Action   = "iam:GetRole"
+        Resource = "arn:aws:iam::${local.account}:role/aws-service-role/eks-nodegroup.amazonaws.com/AWSServiceRoleForAmazonEKSNodegroup"
       },
       {
         Effect   = "Allow"

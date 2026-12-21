@@ -8,13 +8,9 @@ Use GitHub Actions to test ping and publish a versioned image to Amazon ECR on m
 
 Automate Argo CD setup on EKS so a fresh cluster picks up both Helm configurations from Git. Have the release workflow record each tested image in Git.
 
-## 3. Secure client access
-
-Expose the gRPC service over TLS and restrict access to authorized clients.
-
 ## Acceptance criteria
 
 - A passing merge reaches EKS automatically. The running image identifies its commit, and failed tests block deployment.
-- Authorized clients can complete a multi-hop ping. Unauthorized clients are denied.
+- A multi-hop ping succeeds through the deployed Service.
 - Grafana shows ping metrics, logs and traces. Configuration updates preserve historical logs.
 - Argo CD applies Git reverts, corrects drift and removes obsolete managed resources without affecting unrelated workloads.

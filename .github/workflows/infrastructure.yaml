@@ -1,4 +1,4 @@
-name: Deploy
+name: Infrastructure
 run-name: ${{ inputs.action }}
 
 on:
@@ -6,9 +6,12 @@ on:
     inputs:
       action:
         type: choice
-        options: [Deploy, Destroy]
-        default: Deploy
+        options: [Apply, Destroy]
+        default: Apply
         required: true
+
+concurrency:
+  group: infrastructure
 
 permissions:
   contents: read
@@ -34,10 +37,20 @@ jobs:
           role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/${{ env.TF_VAR_app_name }}-eks-deploy
           mask-aws-account-id: true
 
-      - run: terraform init -backend-config="bucket=${{ env.TF_VAR_app_name }}-terraform-state-${{ secrets.AWS_ACCOUNT_ID }}"
+      - name: Init
+        run: terraform init -backend-config="bucket=${{ env.TF_VAR_app_name }}-terraform-state-${{ secrets.AWS_ACCOUNT_ID }}"
 
-      - if: inputs.action == 'Deploy'
+      - name: Apply
+        if: inputs.action == 'Apply'
         run: terraform apply -auto-approve
 
-      - if: inputs.action == 'Destroy'
+      - name: Argo CD
+        if: inputs.action == 'Apply'
+        working-directory: scripts
+        env:
+          ECR_REPOSITORY: ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/${{ env.TF_VAR_app_name }}
+        run: bash bootstrap-argocd.sh
+
+      - name: Destroy
+        if: inputs.action == 'Destroy'
         run: terraform destroy -auto-approve

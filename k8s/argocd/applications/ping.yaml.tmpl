@@ -1,0 +1,40 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: ping
+  namespace: argocd
+spec:
+  generators:
+    - git:
+        repoURL: https://github.com/imkln/ping-as-a-service.git
+        revision: gitops
+        files:
+          - path: ping.yaml
+
+  template:
+    metadata:
+      name: ping
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/imkln/ping-as-a-service.git
+        targetRevision: main
+        path: k8s/ping
+        helm:
+          parameters:
+            - name: image.repository
+              value: "${ECR_REPOSITORY}"
+            - name: image.tag
+              value: "{{image.tag}}"
+              forceString: true
+
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: dev
+
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true

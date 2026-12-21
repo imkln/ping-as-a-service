@@ -34,7 +34,7 @@ sequenceDiagram
 
 ## Product tickets
 
-Tickets 1–4 run locally on kind. Tickets 5–8 deploy on AWS.
+Tickets 1–4 run locally on kind. Tickets 5–7 deploy on AWS.
 
 | Ticket | What ships | Status | Tools |
 | --- | --- | --- | --- |
@@ -43,6 +43,5 @@ Tickets 1–4 run locally on kind. Tickets 5–8 deploy on AWS.
 | [3. Diagnose a failed ping](docs/tickets/03-diagnose-failures.md) | Failure injection and a Grafana dashboard with request rates, errors, latency, resource usage, logs and distributed traces. | Released | OpenTelemetry, Loki, Prometheus, Tempo, Grafana |
 | [4. Scale Pods on kind](docs/tickets/04-scale-on-kind.md) | Load tests, resource requests and limits, CPU-based Pod autoscaling, topology spread constraints and a Pod disruption budget. | Released | kind, Metrics Server, k6 |
 | [5. Provision EKS](docs/tickets/05-provision-eks.md) | Automated creation and teardown of an EKS cluster with networking, ready workers and Kubernetes system Pods. | Released | Terraform, Amazon EKS, GitHub Actions |
-| [6. Deploy applications with GitOps](docs/tickets/06-deploy-from-git.md) | GitHub Actions tests ping and publishes versioned images to ECR. Argo CD deploys ping and monitoring from Git. Clients access ping over authenticated gRPC with TLS. | Planned | GitHub Actions, Amazon ECR, Helm, Argo CD |
-| [7. Preview and release changes](docs/tickets/07-preview-and-release.md) | Isolated pull request environments and canary releases that automatically roll back traffic when multi-hop pings fail. | Planned | GitHub Actions, Argo CD, Argo Rollouts |
-| [8. Scale and upgrade EKS](docs/tickets/08-operate-eks.md) | Node autoscaling and control plane and worker upgrades that preserve service availability and telemetry. | Planned | Amazon EKS, Karpenter, Terraform, k6 |
+| [6. Deploy applications with GitOps](docs/tickets/06-deploy-from-git.md) | GitHub Actions tests ping and publishes versioned images to ECR. Argo CD deploys ping and monitoring from Git. | Planned | GitHub Actions, Amazon ECR, Helm, Argo CD |
+| [7. Preview and release changes](docs/tickets/07-preview-and-release.md) | Pull request environments isolated by Kubernetes NetworkPolicies, node autoscaling and canary releases that automatically roll back traffic when multi-hop pings fail. | Planned | GitHub Actions, Argo CD, Argo Rollouts, Karpenter |
